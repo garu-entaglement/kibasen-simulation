@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>騎馬戦シミュレーター HTML版</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      color: #222;
+    }
+
+    header {
+      padding: 16px 24px;
+      background: #20242a;
+      color: white;
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .container {
+      display: flex;
+      gap: 16px;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+
+    .panel {
+      width: 350px;
+      background: white;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    }
+
+    .panel h2 {
+      margin: 10px 0;
+      font-size: 20px;
+    }
+
+    label {
+      display: block;
+      margin-top: 12px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    select, button, input {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      font-size: 16px;
+      border-radius: 8px;
+      border: 1px solid #aaa;
+      box-sizing: border-box;
+    }
+
+    button {
+      margin-top: 18px;
+      border: none;
+      background: #2563eb;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    .stop {
+      background: #555;
+    }
+
+    .stop:hover {
+      background: #333;
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      background: white;
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      background: #ffffff;
+      border: 2px solid #222;
+      border-radius: 8px;
+      display: block;
+    }
+
+    .status {
+      font-size: 18px;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    .hint {
+      font-size: 13px;
+      color: #555;
+      margin-top: 12px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header>騎馬戦シミュレーター HTML版</header>
+
+  <div class="container">
+    <div class="panel">
+      <h2 style="color: blue;">Blue</h2>
+
+      <label>陣形</label>
+      <select id="blueFormation"></select>
+
+      <label>攻撃性</label>
+      <select id="blueAggression">
+        <option value="0.8">0.8 慎重</option>
+        <option value="1.0">1.0 標準</option>
+        <option value="1.2" selected>1.2 積極</option>
+      </select>
+
+      <label>狙い方</label>
+      <select id="blueTarget">
+        <option value="nearest" selected>nearest / 近い敵</option>
+        <option value="weak">weak / 弱い敵</option>
+      </select>
+
+      <label>行動単位</label>
+      <select id="blueUnit">
+        <option value="1" selected>1 / 単独</option>
+        <option value="2">2 / 2人組</option>
+        <option value="3">3 / 3人組</option>
+      </select>
+
+      <hr />
+
+      <h2 style="color: red;">Red</h2>
+
+      <label>陣形</label>
+      <select id="redFormation"></select>
+
+      <label>攻撃性</label>
+      <select id="redAggression">
+        <option value="0.8">0.8 慎重</option>
+        <option value="1.0">1.0 標準</option>
+        <option value="1.2" selected>1.2 積極</option>
+      </select>
+
+      <label>狙い方</label>
+      <select id="redTarget">
+        <option value="nearest" selected>nearest / 近い敵</option>
+        <option value="weak">weak / 弱い敵</option>
+      </select>
+
+      <label>行動単位</label>
+      <select id="redUnit">
+        <option value="1" selected>1 / 単独</option>
+        <option value="2">2 / 2人組</option>
+        <option value="3">3 / 3人組</option>
+      </select>
+
+      <label>アニメーション速度</label>
+      <select id="speedMode">
+        <option value="80">かなり遅い</option>
+        <option value="50">遅い</option>
+        <option value="30" selected>標準</option>
+        <option value="15">速い</option>
+        <option value="5">かなり速い</option>
+        <option value="0">最速</option>
+      </select>
+
+      <button onclick="startSimulation()">Start</button>
+      
+            <button id="toggleBtn" class="stop" onclick="toggleSimulation()">Stop</button>
+      <button
+        id="backBtn"
+        onclick="goBackOneStep()"
+        onmousedown="startBackHold()"
+        onmouseup="stopBackHold()"
+        onmouseleave="stopBackHold()"
+        ontouchstart="startBackHold()"
+        ontouchend="stopBackHold()"
+        style="background:#9333ea;"
+      >Back / Hold</button>
+
+      <div class="hint">
+        戻した項目：cluster / right_shift / 攻撃性1.0 / weak / unit 1〜3。<br />
+        unit=1 は単独、unit=2 は2騎、unit=3 は3騎でまとまって行動します。
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="field" width="1000" height="600"></canvas>
+      <div class="status" id="status">設定を選んで Start を押してください。</div>
+    </div>
+  </div>
+
+<script>
+const W = 100;
+const H = 60;
+const N = 14;
+const SCALE = 1.6;
+const STEPS = 800;
+
+const FIELD_PX_W = 1000;
+const FIELD_PX_H = 600;
+
+const FORMATIONS = [
+  ["line", "横一列"],
+  ["wedge", "凸型・楔形"],
+  ["inverse", "凹型・逆楔形"],
+  ["spread", "散開"],
+  ["cluster", "密集"],
+  ["left_shift", "左寄せ"],
+  ["right_shift", "右寄せ"],
+  ["double_line", "二列"]
+];
+
+const MAX_SPEED = 0.9;  // 少し速め
+const DRIVE_FORCE = 0.035;  // 加速を少し強める
+const DAMPING = 0.92;
+const REPULSE_K = 0.08;
+const TURN_SPEED = 0.1;  // 回転速度を上げる
+const MARGIN = 2.5;
+
+const RANDOM_FORCE = 0.006;
+const PERSONALITY = 0.5;
+
+const OPENING_SCATTER_FRAMES = 120;
+const OPENING_SCATTER_FORCE = 0.04;
+
+const FOV_ANGLE = 110 * Math.PI / 180;
+const VIEW_DIST = 28;
+const ATTACK_DIST = 5.0;
+const BASE_KILL_PROB = 0.018;
+
+const BACK_BONUS = 2.7;
+const FRONT_PENALTY = 0.18;
+const SIDE_BONUS = 1.3;
+
+const COLLISION_DIST = 4.6;
+const FALL_SPEED = 2.3;
+const FALL_PUSH_COUNT = 28;
+
+const GROUP_COHESION_FORCE = 0.012;
+const GROUP_DIR_SYNC = 0.25;
+const GROUP_IDEAL_DIST = 5.5;
+const WEAK_TARGET_WEIGHT = 22.0;
+
+let kibas = [];
+let frame = 0;
+let animationId = null;
+let timeoutId = null;
+let running = false;
+let frameDelay = 50;
+let history = [];
+const MAX_HISTORY = 300;
+let backInterval = null;
+let rngSeed = 123456789;
+let initialSeed = null;
+
+// Start時に全フレームをここへ記録し、その後はこれをたどるだけ
+let recordedFrames = [];
+let playbackIndex = 0;
+
+const canvas = document.getElementById("field");
+const ctx = canvas.getContext("2d");
+const statusEl = document.getElementById("status");
+
+function setSeed(seed) {
+  rngSeed = seed >>> 0;
+}
+
+function rng() {
+  // 再現可能な擬似乱数
+  rngSeed = (1664525 * rngSeed + 1013904223) >>> 0;
+  return rngSeed / 4294967296;
+}
+
+function makeNewSeed() {
+  return (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
+}
+
+function rand(a, b) {
+  return a + rng() * (b - a);
+} 
+
+function hypot(x, y) {
+  return Math.hypot(x, y);
+}
+
+function toX(x) {
+  return x / W * FIELD_PX_W;
+}
+
+function toY(y) {
+  return FIELD_PX_H - y / H * FIELD_PX_H;
+}
+
+function fillFormationSelect(id, defaultValue) {
+  const select = document.getElementById(id);
+  select.innerHTML = "";
+  for (const [value, label] of FORMATIONS) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = `${value} / ${label}`;
+    if (value === defaultValue) option.selected = true;
+    select.appendChild(option);
+  }
+}
+
+fillFormationSelect("blueFormation", "spread");
+fillFormationSelect("redFormation", "double_line");
+
+class Kibasen {
+  constructor(x, y, team, idx, strategy, groupId) {
+    this.cx = x;
+    this.cy = y;
+    this.vx = 0;
+    this.vy = 0;
+
+    this.team = team;
+    this.idx = idx;
+    this.strategy = strategy;
+    this.groupId = groupId;
+    this.alive = true;
+
+    this.dir = team === 0 ? [0, 1] : [0, -1];
+
+    this.stability = 100;
+    this.pushTimer = 0;
+
+    this.power = rand(0.85, 1.15);
+    this.bias = rand(-PERSONALITY, PERSONALITY);
+    this.turnSpeed = TURN_SPEED * this.power;
+  }
+
+  polygon() {
+    const local = [
+      [0, 0], [3, 0], [3, 1], [2, 1],
+      [2, 2], [1, 2], [1, 1], [0, 1]
+    ];
+
+    const dx = this.dir[0];
+    const dy = this.dir[1];
+    const px = -dy;
+    const py = dx;
+
+    const points = [];
+
+    for (const [lx, ly] of local) {
+      const x = lx - 1.5;
+      const y = ly - 1.0;
+
+      const X = this.cx + px * x * SCALE + dx * y * SCALE;
+      const Y = this.cy + py * x * SCALE + dy * y * SCALE;
+      points.push([X, Y]);
+    }
+
+    return points;
+  }
+
+  inView(target) {
+    const dx = target.cx - this.cx;
+    const dy = target.cy - this.cy;
+    const dist = hypot(dx, dy);
+
+    if (dist === 0 || dist > VIEW_DIST) return false;
+
+    const tx = dx / dist;
+    const ty = dy / dist;
+
+    const dot = tx * this.dir[0] + ty * this.dir[1];
+    return dot >= Math.cos(FOV_ANGLE / 2);
+  }
+
+  rotateToward(targetDir) {
+    let [tx, ty] = targetDir;
+    const td = hypot(tx, ty);
+    if (td === 0) return;
+
+    tx /= td;
+    ty /= td;
+
+    const currentAngle = Math.atan2(this.dir[1], this.dir[0]);
+    const targetAngle = Math.atan2(ty, tx);
+
+    let diff = targetAngle - currentAngle;
+
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+
+    const maxTurn = Math.min(0.35, this.turnSpeed);
+    diff = Math.max(-maxTurn, Math.min(maxTurn, diff));
+
+    const newAngle = currentAngle + diff;
+    this.dir = [Math.cos(newAngle), Math.sin(newAngle)];
+  }
+
+  updateDirection(enemies) {
+    const alive = enemies.filter(e => e.alive);
+    if (alive.length === 0) return;
+
+    const visible = alive.filter(e => this.inView(e));
+    const candidates = visible.length > 0 ? visible : alive;
+
+    let target;
+    if (this.strategy.target === "weak") {
+      target = candidates.reduce((best, e) => {
+        const score = (this.cx - e.cx) ** 2 + (this.cy - e.cy) ** 2 + WEAK_TARGET_WEIGHT * e.power;
+        const bestScore = (this.cx - best.cx) ** 2 + (this.cy - best.cy) ** 2 + WEAK_TARGET_WEIGHT * best.power;
+        return score < bestScore ? e : best;
+      });
+    } else {
+      target = candidates.reduce((best, e) => {
+        const score = (this.cx - e.cx) ** 2 + (this.cy - e.cy) ** 2;
+        const bestScore = (this.cx - best.cx) ** 2 + (this.cy - best.cy) ** 2;
+        return score < bestScore ? e : best;
+      });
+    }
+
+    const dx = target.cx - this.cx;
+    const dy = target.cy - this.cy;
+    const d = hypot(dx, dy);
+
+    if (d > 0) this.rotateToward([dx / d, dy / d]);
+
+    if (this.cx < 6) this.rotateToward([0.7, this.dir[1]]);
+    else if (this.cx > W - 6) this.rotateToward([-0.7, this.dir[1]]);
+
+    if (this.cy < 6) this.rotateToward([this.dir[0], 0.7]);
+    else if (this.cy > H - 6) this.rotateToward([this.dir[0], -0.7]);
+  }
+
+  applyGroupBehavior(allKibas) {
+    if (this.strategy.unit === 1) return;
+
+    const mates = allKibas.filter(k =>
+      k.alive &&
+      k.team === this.team &&
+      k.groupId === this.groupId &&
+      k !== this
+    );
+
+    if (mates.length === 0) return;
+
+    const avgX = mates.reduce((s, k) => s + k.cx, 0) / mates.length;
+    const avgY = mates.reduce((s, k) => s + k.cy, 0) / mates.length;
+
+    const dx = avgX - this.cx;
+    const dy = avgY - this.cy;
+    const dist = hypot(dx, dy);
+
+    if (dist > GROUP_IDEAL_DIST) {
+      this.applyForce(
+        GROUP_COHESION_FORCE * dx / dist,
+        GROUP_COHESION_FORCE * dy / dist
+      );
+    }
+
+    const avgDx = mates.reduce((s, k) => s + k.dir[0], 0) / mates.length;
+    const avgDy = mates.reduce((s, k) => s + k.dir[1], 0) / mates.length;
+
+    const mixed = [
+      (1 - GROUP_DIR_SYNC) * this.dir[0] + GROUP_DIR_SYNC * avgDx,
+      (1 - GROUP_DIR_SYNC) * this.dir[1] + GROUP_DIR_SYNC * avgDy
+    ];
+
+    this.rotateToward(mixed);
+  }
+
+  applyForce(fx, fy) {
+    this.vx += fx;
+    this.vy += fy;
+  }
+
+  drive() {
+    const dx = this.dir[0];
+    const dy = this.dir[1];
+    const px = -dy;
+    const py = dx;
+
+    const aggression = this.strategy.agg;
+
+    this.applyForce(
+      dx * DRIVE_FORCE * aggression,
+      dy * DRIVE_FORCE * aggression
+    );
+
+    this.applyForce(
+      px * RANDOM_FORCE * this.bias,
+      py * RANDOM_FORCE * this.bias
+    );
+  }
+
+  move() {
+    if (!this.alive) return;
+
+    this.vx *= DAMPING;
+    this.vy *= DAMPING;
+
+    let speed = hypot(this.vx, this.vy);
+
+    if (speed > MAX_SPEED) {
+      this.vx = this.vx / speed * MAX_SPEED;
+      this.vy = this.vy / speed * MAX_SPEED;
+      speed = MAX_SPEED;
+    }
+
+    this.cx += this.vx;
+    this.cy += this.vy;
+
+    if (this.cx < MARGIN) {
+      this.cx = MARGIN;
+      this.vx = Math.abs(this.vx) * 0.25;
+    }
+
+    if (this.cx > W - MARGIN) {
+      this.cx = W - MARGIN;
+      this.vx = -Math.abs(this.vx) * 0.25;
+    }
+
+    if (this.cy < MARGIN) {
+      this.cy = MARGIN;
+      this.vy = Math.abs(this.vy) * 0.25;
+    }
+
+    if (this.cy > H - MARGIN) {
+      this.cy = H - MARGIN;
+      this.vy = -Math.abs(this.vy) * 0.25;
+    }
+
+    if (speed > FALL_SPEED) this.stability -= 2;
+
+    if (this.pushTimer > FALL_PUSH_COUNT) this.stability -= 1.5;
+
+    this.pushTimer *= 0.94;
+
+    if (this.stability <= 0) this.alive = false;
+  }
+}
+
+function formationPosition(i, team, strategy) {
+  const center = (N - 1) / 2;
+  let x = W * (i + 1) / (N + 1);
+  const baseY = team === 0 ? 5 : H - 5;
+  let yOffset = 0;
+
+  const form = strategy.form;
+
+  if (form === "line") {
+    yOffset = 0;
+  } else if (form === "wedge") {
+    yOffset = (center - Math.abs(i - center)) * 0.9;
+  } else if (form === "inverse") {
+    yOffset = Math.abs(i - center) * 0.9;
+  } else if (form === "spread") {
+    x += rand(-4, 4);
+    yOffset = rand(-2, 6);
+  } else if (form === "cluster") {
+    x = W / 2 + rand(-7, 7);
+    yOffset = rand(-1, 4);
+  } else if (form === "left_shift") {
+    x *= 0.72;
+  } else if (form === "right_shift") {
+    x = W - (W - x) * 0.72;
+  } else if (form === "double_line") {
+    yOffset = i % 2 === 0 ? 0 : 3;
+  }
+
+  let y = team === 0 ? baseY + yOffset : baseY - yOffset;
+
+  x = Math.max(MARGIN, Math.min(W - MARGIN, x));
+  y = Math.max(MARGIN, Math.min(H - MARGIN, y));
+
+  return [x, y];
+}
+
+function createKibas(strategyBlue, strategyRed) {
+  const list = [];
+
+  for (let i = 0; i < N; i++) {
+    const [x, y] = formationPosition(i, 0, strategyBlue);
+    const groupId = Math.floor(i / strategyBlue.unit);
+    list.push(new Kibasen(x, y, 0, i, strategyBlue, groupId));
+  }
+
+  for (let i = 0; i < N; i++) {
+    const [x, y] = formationPosition(i, 1, strategyRed);
+    const groupId = Math.floor(i / strategyRed.unit);
+    list.push(new Kibasen(x, y, 1, i, strategyRed, groupId));
+  }
+
+  return list;
+}
+
+function facingFactor(attacker, defender) {
+  const dot = attacker.dir[0] * defender.dir[0] + attacker.dir[1] * defender.dir[1];
+
+  if (dot < -0.5) return FRONT_PENALTY;
+  if (dot > 0.5) return BACK_BONUS;
+  return SIDE_BONUS;
+}
+
+function applyEnemyCollision() {
+  const alive = kibas.filter(k => k.alive);
+
+  for (let i = 0; i < alive.length; i++) {
+    for (let j = i + 1; j < alive.length; j++) {
+      const a = alive[i];
+      const b = alive[j];
+
+      if (a.team === b.team) continue;
+
+      const dx = b.cx - a.cx;
+      const dy = b.cy - a.cy;
+      const d = hypot(dx, dy);
+
+      if (d === 0) continue;
+
+      if (d < COLLISION_DIST) {
+        const overlap = COLLISION_DIST - d;
+        const nx = dx / d;
+        const ny = dy / d;
+
+        const aForce = REPULSE_K * overlap * a.power;
+        const bForce = REPULSE_K * overlap * b.power;
+
+        a.applyForce(-nx * bForce, -ny * bForce);
+        b.applyForce(nx * aForce, ny * aForce);
+
+        a.pushTimer += overlap * b.power;
+        b.pushTimer += overlap * a.power;
+
+        a.stability -= 0.10 * overlap * b.power;
+        b.stability -= 0.10 * overlap * a.power;
+      }
+    }
+  }
+}
+
+function tryKill() {
+  const attackers = kibas.filter(k => k.alive);
+
+  for (let i = attackers.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [attackers[i], attackers[j]] = [attackers[j], attackers[i]];
+  }
+
+  for (const attacker of attackers) {
+    if (!attacker.alive) continue;
+
+    const candidates = kibas.filter(d =>
+      d.alive &&
+      d.team !== attacker.team &&
+      attacker.inView(d) &&
+      hypot(d.cx - attacker.cx, d.cy - attacker.cy) <= ATTACK_DIST
+    );
+
+    if (candidates.length === 0) continue;
+
+    const defender = candidates.reduce((best, d) => {
+      const score = (attacker.cx - d.cx) ** 2 + (attacker.cy - d.cy) ** 2;
+      const bestScore = (attacker.cx - best.cx) ** 2 + (attacker.cy - best.cy) ** 2;
+      return score < bestScore ? d : best;
+    });
+
+    let prob = BASE_KILL_PROB * facingFactor(attacker, defender);
+    prob *= attacker.power / defender.power;
+    prob *= 1 + (100 - defender.stability) / 130;
+
+    if (rng() < prob) defender.alive = false;
+  }
+}
+
+function makeSnapshot() {
+  return {
+    frame,
+    rngSeed,
+    kibas: kibas.map(k => ({
+      cx: k.cx,
+      cy: k.cy,
+      vx: k.vx,
+      vy: k.vy,
+      team: k.team,
+      idx: k.idx,
+      strategy: { ...k.strategy },
+      groupId: k.groupId,
+      alive: k.alive,
+      dir: [...k.dir],
+      stability: k.stability,
+      pushTimer: k.pushTimer,
+      power: k.power,
+      bias: k.bias,
+      turnSpeed: k.turnSpeed
+    }))
+  };
+}
+
+function saveState() {
+  const snapshot = makeSnapshot();
+  history.push(snapshot);
+  if (history.length > MAX_HISTORY) history.shift();
+}
+
+function restoreState(snapshot) {
+  frame = snapshot.frame;
+  rngSeed = snapshot.rngSeed;
+  kibas = snapshot.kibas.map(s => {
+    const k = new Kibasen(s.cx, s.cy, s.team, s.idx, s.strategy, s.groupId);
+    k.vx = s.vx;
+    k.vy = s.vy;
+    k.alive = s.alive;
+    k.dir = [...s.dir];
+    k.stability = s.stability;
+    k.pushTimer = s.pushTimer;
+    k.power = s.power;
+    k.bias = s.bias;
+    k.turnSpeed = s.turnSpeed;
+    return k;
+  });
+  draw();
+}
+
+function goBackOneStep() {
+  hardStop();
+  setToggleButton("Resume");
+
+  if (recordedFrames.length === 0) {
+    statusEl.textContent = "記録データがありません";
+    stopBackHold();
+    return;
+  }
+
+  if (playbackIndex <= 0) {
+    playbackIndex = 0;
+    restoreState(recordedFrames[playbackIndex]);
+    statusEl.textContent = "これ以上戻れません";
+    stopBackHold();
+    return;
+  }
+
+  playbackIndex--;
+  restoreState(recordedFrames[playbackIndex]);
+  statusEl.textContent = `戻りました / frame: ${frame} / ${playbackIndex + 1}/${recordedFrames.length}`;
+}
+
+function startBackHold() {
+  hardStop();
+  setToggleButton("Resume");
+
+  if (backInterval !== null) return;
+
+  backInterval = setInterval(() => {
+    goBackOneStep();
+  }, 40);
+}
+
+function stopBackHold() {
+  if (backInterval !== null) {
+    clearInterval(backInterval);
+    backInterval = null;
+  }
+}
+
+function stepSimulation() {
+  const team0 = kibas.filter(k => k.team === 0);
+  const team1 = kibas.filter(k => k.team === 1);
+
+  for (const k of kibas) {
+    if (!k.alive) continue;
+
+    const enemies = k.team === 0 ? team1 : team0;
+    k.updateDirection(enemies);
+    k.applyGroupBehavior(kibas);
+    k.drive();
+
+    if (frame < OPENING_SCATTER_FRAMES) {
+      const angle = rand(-1.0, 1.0);
+      const dx = k.dir[0];
+      const dy = k.dir[1];
+      const px = -dy;
+      const py = dx;
+
+      k.applyForce(
+        px * OPENING_SCATTER_FORCE * angle,
+        py * OPENING_SCATTER_FORCE * angle
+      );
+    }
+  }
+
+  applyEnemyCollision();
+  tryKill();
+
+  for (const k of kibas) k.move();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, FIELD_PX_W, FIELD_PX_H);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, FIELD_PX_W, FIELD_PX_H);
+
+  ctx.strokeStyle = "#222";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(0, 0, FIELD_PX_W, FIELD_PX_H);
+
+  for (const k of kibas) {
+    if (!k.alive) continue;
+
+    const pts = k.polygon();
+    const alpha = Math.max(0.18, k.stability / 120);
+
+    ctx.beginPath();
+    ctx.moveTo(toX(pts[0][0]), toY(pts[0][1]));
+
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(toX(pts[i][0]), toY(pts[i][1]));
+    }
+
+    ctx.closePath();
+    ctx.fillStyle = k.team === 0
+      ? `rgba(40, 90, 255, ${alpha})`
+      : `rgba(240, 60, 60, ${alpha})`;
+    ctx.fill();
+
+    ctx.strokeStyle = k.team === 0 ? "blue" : "red";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "black";
+    ctx.font = "13px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(k.idx + 1), toX(k.cx), toY(k.cy));
+  }
+
+  const alive0 = kibas.filter(k => k.team === 0 && k.alive).length;
+  const alive1 = kibas.filter(k => k.team === 1 && k.alive).length;
+
+  statusEl.textContent = `frame: ${frame} / Blue: ${alive0} / Red: ${alive1}`;
+
+  if (alive0 === 0 || alive1 === 0) {
+    const winner = alive0 === 0 ? "Red" : "Blue";
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.fillRect(300, 240, 400, 100);
+    ctx.fillStyle = alive0 === 0 ? "red" : "blue";
+    ctx.font = "48px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(`${winner} wins!`, FIELD_PX_W / 2, FIELD_PX_H / 2);
+    stopSimulation();
+  }
+}
+
+function scheduleNextFrame() {
+  if (!running) return;
+
+  if (frameDelay > 0) {
+    timeoutId = setTimeout(() => {
+      timeoutId = null;
+      animationId = requestAnimationFrame(loop);
+    }, frameDelay);
+  } else {
+    animationId = requestAnimationFrame(loop);
+  }
+}
+
+function loop() {
+  if (!running) return;
+
+  if (recordedFrames.length === 0) return;
+
+  restoreState(recordedFrames[playbackIndex]);
+  const alive0 = kibas.filter(k => k.team === 0 && k.alive).length;
+  const alive1 = kibas.filter(k => k.team === 1 && k.alive).length;
+
+  statusEl.textContent = `再生中 / frame: ${frame} / ${playbackIndex + 1}/${recordedFrames.length} / Blue: ${alive0} / Red: ${alive1}`;
+
+  playbackIndex++;
+
+  if (playbackIndex >= recordedFrames.length) {
+    playbackIndex = recordedFrames.length - 1;
+    running = false;
+    if (animationId !== null) cancelAnimationFrame(animationId);
+    animationId = null;
+    if (timeoutId !== null) clearTimeout(timeoutId);
+    timeoutId = null;
+    statusEl.textContent += " / 終了";
+    setToggleButton("Resume");
+    return;
+  }
+
+  scheduleNextFrame();
+}
+
+function getStrategy(prefix) {
+  return {
+    form: document.getElementById(prefix + "Formation").value,
+    agg: parseFloat(document.getElementById(prefix + "Aggression").value),
+    target: document.getElementById(prefix + "Target").value,
+    unit: parseInt(document.getElementById(prefix + "Unit").value, 10)
+  };
+}
+
+function setToggleButton(text) {
+  const btn = document.getElementById("toggleBtn");
+  if (btn) btn.textContent = text;
+}
+
+function startSimulation() {
+  // Startは必ず「新しい試合データ」を作る。
+  // その後のStop/Resume/Backは、この記録済みデータをたどるだけ。
+  initialSeed = makeNewSeed();
+  generateRecording(initialSeed);
+  playbackIndex = 0;
+  running = true;
+  setToggleButton("Stop");
+  statusEl.textContent = `新規記録完了：${recordedFrames.length}フレーム / seed: ${initialSeed} / 再生開始`;
+  scheduleNextFrame();
+}
+
+function generateRecording(seed) {
+  hardStop();
+  stopBackHold();
+
+  const blue = getStrategy("blue");
+  const red = getStrategy("red");
+  frameDelay = parseInt(document.getElementById("speedMode").value, 10);
+
+  setSeed(seed);
+  kibas = createKibas(blue, red);
+  history = [];
+  recordedFrames = [];
+  frame = 0;
+
+  // 初期状態も記録
+  recordedFrames.push(makeSnapshot());
+
+  for (let f = 0; f < STEPS; f++) {
+    frame = f;
+    stepSimulation();
+    frame = f + 1;
+    recordedFrames.push(makeSnapshot());
+
+    const alive0 = kibas.filter(k => k.team === 0 && k.alive).length;
+    const alive1 = kibas.filter(k => k.team === 1 && k.alive).length;
+
+    if (alive0 === 0 || alive1 === 0) break;
+  }
+
+  // 生成後は先頭に戻す
+  playbackIndex = 0;
+  restoreState(recordedFrames[0]);
+}
+
+function hardStop() {
+  running = false;
+
+  if (animationId !== null) {
+    cancelAnimationFrame(animationId);
+    animationId = null;
+  }
+
+  if (timeoutId !== null) {
+    clearTimeout(timeoutId);
+    timeoutId = null;
+  }
+}
+
+function stopSimulation(showText = true) {
+  hardStop();
+  if (showText) statusEl.textContent += " / 一時停止";
+}
+
+function resumeSimulation() {
+  if (running) return;
+  if (recordedFrames.length === 0) return;
+  if (playbackIndex >= recordedFrames.length - 1) return;
+
+  frameDelay = parseInt(document.getElementById("speedMode").value, 10);
+  running = true;
+  statusEl.textContent = `再開 / frame: ${frame} / ${playbackIndex + 1}/${recordedFrames.length}`;
+  setToggleButton("Stop");
+  scheduleNextFrame();
+}
+
+function toggleSimulation() {
+  if (running) {
+    stopSimulation(true);
+    setToggleButton("Resume");
+  } else {
+    resumeSimulation();
+  }
+}
+
+// 初期表示
+kibas = createKibas(
+  { form: "spread", agg: 1.2, target: "nearest", unit: 1 },
+  { form: "double_line", agg: 1.2, target: "nearest", unit: 1 }
+);
+draw();
+</script>
+</body>
+</html>
